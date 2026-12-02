@@ -157,6 +157,9 @@ code that's `#if !Android` for scripting and developer tools is also `!iOS`). It
 bridge protocol on `127.0.0.1:8762`. It builds only on macOS with Xcode, so `.github/workflows/compile-ios.yml` builds it unsigned
 on a macOS runner and `packaging/package.sh` fakesigns it with `ldid` into an `.ipa` that's installed with TrollStore Lite.
 You can check that the shared project still compiles for iOS on Linux with `dotnet build -p:IsIOS=true GalaxyBudsClient/GalaxyBudsClient.csproj`.
+Releases: pushing a tag `ios-v<version>` (for example `ios-v5.2.1`) on `claude-ipa` builds the app and publishes a GitHub release with the `.ipa`
+and the committed `ios/BudsBridge/dist/*.deb` packages. Its notes are `packaging/release-notes.md` plus the commit subjects since the
+previous `ios-v*` tag (since `master` for the first one). Commit rebuilt `.deb` packages before tagging. Cloud sessions can't create releases themselves.
 Things the first CI builds taught:
 - Pass `-p:IsIOS=true` globally to restore and publish. The ProjectReference's `AdditionalProperties` doesn't reach restore (the same as `IsAndroid`).
 - The .NET 11 iOS SDK (27.2) needs Xcode 27.2, which only GitHub's `xcode-27` runner image has (`macos-26` stops at Xcode 26.6).

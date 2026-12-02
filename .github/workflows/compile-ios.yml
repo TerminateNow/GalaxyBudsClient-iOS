@@ -14,6 +14,8 @@ on:
       - 'global.json'
       - '.github/workflows/compile-ios.yml'
       - '!**/*.md'
+    # Pushing a tag such as ios-v5.2.1 builds the app and publishes a GitHub release (path filters don't apply to tags)
+    tags: [ 'ios-v*' ]
   workflow_dispatch:
 
 jobs:
@@ -63,3 +65,42 @@ jobs:
       with:
         name: GalaxyBudsClient_iOS_jailbreak
         path: dist/*.ipa
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/ios-v')
+    needs: build-ios
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Download the app
+      uses: actions/download-artifact@v6
+      with:
+        name: GalaxyBudsClient_iOS_jailbreak
+        path: dist
+
+    # The BudsBridge packages are built by hand and committed (see CLAUDE.md), so they come from the checkout
+    - name: Publish release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' GalaxyBudsClient/Application.props)
+        ls -la dist ios/BudsBridge/dist
+        # Changes since the previous ios-v* tag, or since the branch left master for the first release.
+        # (GitHub's generated notes would list every upstream pull request on this fork.)
+        PREV=$(git describe --tags --abbrev=0 --match 'ios-v*' "$TAG^" 2>/dev/null || git merge-base HEAD origin/master)
+        {
+          cat GalaxyBudsClient.iOS/packaging/release-notes.md
+          echo
+          echo "## Changes"
+          git log --no-merges --format='- %s' "$PREV..$TAG"
+        } > notes.md
+        gh release create "$TAG" dist/*.ipa ios/BudsBridge/dist/*.deb \
+          --title "Galaxy Buds Client for iOS $VERSION (build ${{ github.run_number }})" \
+          --notes-file notes.md
